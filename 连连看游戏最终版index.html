@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>连连看游戏</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box; font-family: "微软雅黑"}
+        body {
+            background: #f0f8ff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+        }
+        h1 {
+            margin: 10px 0; 
+            color: #222; 
+            text-align: center;
+            font-size: clamp(22px, 5vw, 32px);
+        }
+        .level-box {
+            margin: 15px 0; 
+            display: flex; 
+            gap: 8px; 
+            flex-wrap: wrap; 
+            justify-content: center;
+        }
+        .level-btn {
+            padding: 10px 16px; 
+            font-size: clamp(14px, 4vw, 18px);
+            border: none; 
+            border-radius: 8px; 
+            background: #409eff; 
+            color: white;
+        }
+        #gameBox {
+            display: grid; 
+            gap: 4px; 
+            border: 2px solid #666; 
+            padding: 8px; 
+            background: #fff;
+            position: relative;
+            width: 90%;
+            max-width: 380px;
+        }
+        .item {
+            width: 100%;
+            aspect-ratio: 1/1;
+            border: 1px solid #ccc;
+            background-size: cover; 
+            background-position: center;
+        }
+        .item.active {border: 3px solid red;}
+        #coverImg {
+            width: 90%;
+            max-width: 380px;
+            margin: 10px 0;
+            object-fit: contain;
+        }
+        #winImg {
+            width: 80%;
+            max-width: 300px;
+            position: absolute;
+            top: 80%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+            z-index: 99;
+        }
+        #gameTip {
+            margin-top: 12px;
+            font-size: clamp(14px, 4vw, 18px);
+            color: #ff4500;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>连连看游戏</h1>
+    <div class="level-box">
+        <button class="level-btn" data-type="simple" data-row="3" data-col="4">简单 ⭐</button>
+        <button class="level-btn" data-type="middle" data-row="3" data-col="4">中等 ⭐⭐</button>
+        <button class="level-btn" data-type="hard" data-row="4" data-col="4">困难 ⭐⭐⭐</button>
+    </div>
+
+    <img id="coverImg" alt="游戏封面">
+    <div id="gameBox"></div>
+    <div id="gameTip"></div>
+    <img id="winImg" alt="恭喜通关">
+
+    <script>
+        const simpleImgs = [
+            "robot1.png", "robot2.png", "robot3.png",
+            "robot4.png", "robot5.png", "robot6.png"
+        ];
+        const middleImgs = [
+            "middle1.png", "middle2.png", "middle3.png",
+            "middle4.png", "middle5.png", "middle6.png"
+        ];
+        const hardMatchPairs = [
+            ["顶呱呱魔法棒.jpg", "女巫.jpg"],
+            ["鳄鱼河.jpg", "无敌号铁皮船.jpg"],
+            ["僵尸.jpg", "葵花战士.jpg"],
+            ["九尾猫.jpg", "萌萌哒逗猫棒.jpg"],
+            ["巨怪.jpg", "神奇变身水.jpg"],
+            ["毛衣针.jpg", "蜘蛛怪.jpg"],
+            ["千年树妖.jpg", "逍遥跳舞笛.jpg"],
+            ["强力粘粘蛋.jpg", "食人花.jpg"]
+        ];
+
+        const coverImage = "cover.jpg";
+        const winImage = "win.png";
+        const imgPath = "./images/";
+        
+        const gameBox = document.getElementById("gameBox");
+        const coverImg = document.getElementById("coverImg");
+        const winImg = document.getElementById("winImg");
+        const gameTip = document.getElementById("gameTip");
+        
+        let rows, cols, gameType;
+        let itemArr = [];
+        let selectItem = null;
+
+        window.onload = function () {
+            coverImg.src = imgPath + coverImage;
+        }
+
+        document.querySelectorAll(".level-btn").forEach(btn => {
+            btn.onclick = function () {
+                gameType = this.dataset.type;
+                rows = Number(this.dataset.row);
+                cols = Number(this.dataset.col);
+                
+                coverImg.style.display = "none";
+                winImg.style.display = "none";
+                gameTip.style.display = "block";
+
+                if(gameType === "simple" || gameType === "middle"){
+                    gameTip.innerText = "点击相同图片即可消除";
+                }else{
+                    gameTip.innerText = "点击匹配图片即可消除";
+                }
+                
+                createGame();
+            }
+        })
+
+        function createGame() {
+            gameBox.innerHTML = "";
+            itemArr = [];
+            selectItem = null;
+            const total = rows * cols;
+            let allImgs = [];
+
+            gameBox.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            gameBox.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+            if (gameType === "simple" || gameType === "middle") {
+                const source = gameType === "simple" ? simpleImgs : middleImgs;
+                allImgs = [...source, ...source];
+            }
+            else if (gameType === "hard") {
+                hardMatchPairs.forEach(pair => {
+                    allImgs.push(pair[0], pair[1]);
+                });
+            }
+
+            allImgs.sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < total; i++) {
+                const div = document.createElement("div");
+                div.className = "item";
+                div.style.backgroundImage = `url(${imgPath + allImgs[i]})`;
+                gameBox.appendChild(div);
+                itemArr.push({
+                    dom: div, img: allImgs[i], hide: false
+                });
+                div.onclick = () => clickItem(i);
+            }
+        }
+
+        function clickItem(index) {
+            const curr = itemArr[index];
+            if (curr.hide) return;
+
+            if (selectItem === index) {
+                curr.dom.classList.remove("active");
+                selectItem = null;
+                return;
+            }
+
+            if (selectItem === null) {
+                selectItem = index;
+                curr.dom.classList.add("active");
+                return;
+            }
+
+            const first = itemArr[selectItem];
+            first.dom.classList.remove("active");
+            let isMatch = false;
+
+            if (gameType === "simple" || gameType === "middle") {
+                isMatch = curr.img === first.img;
+            }
+            else if (gameType === "hard") {
+                isMatch = hardMatchPairs.some(pair => 
+                    (pair[0] === curr.img && pair[1] === first.img) || 
+                    (pair[0] === first.img && pair[1] === curr.img)
+                );
+            }
+
+            if (isMatch) {
+                curr.hide = true;
+                first.hide = true;
+                curr.dom.style.visibility = "hidden";
+                first.dom.style.visibility = "hidden";
+                checkWin();
+            }
+            selectItem = null;
+        }
+
+        function checkWin() {
+            if (itemArr.every(item => item.hide)) {
+                winImg.src = imgPath + winImage;
+                winImg.style.display = "block";
+            }
+        }
+    </script>
+</body>
+</html>
